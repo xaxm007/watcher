@@ -1,0 +1,58 @@
+# Spark Connect test: add a Connect server to the stack in compose.yml.
+#   docker compose -f compose.yml -f compose.connect.yml up -d spark-connect
+# Dynamic allocation mirrors the shared cluster: idle executors are released after 60s,
+# so client-mode DAGs can run alongside this server.
+# The Connect server is the Spark driver, so the OpenLineage listener is
+# configured here (server side), not in the Airflow DAG. Airflow only needs the
+# pyspark[connect] client and no JVM for this path.
+services:
+  spark-connect:
+    image: apache/spark:3.5.4-java17-python3
+    command:
+      - /opt/spark/bin/spark-submit
+      - --class
+      - org.apache.spark.sql.connect.service.SparkConnectServer
+      - --master
+      - spark://spark-master:7077
+      - --packages
+      - org.apache.spark:spark-connect_2.12:3.5.4,io.openlineage:openlineage-spark_2.12:1.54.0
+      - --conf
+      - spark.jars.ivy=/tmp/.ivy
+      - --conf
+      - spark.app.name=Spark Connect Server
+      - --conf
+      - spark.driver.host=spark-connect
+      - --conf
+      - spark.driver.bindAddress=0.0.0.0
+      - --conf
+      - spark.executor.cores=1
+      - --conf
+      - spark.executor.memory=1g
+      - --conf
+      - spark.dynamicAllocation.enabled=true
+      - --conf
+      - spark.dynamicAllocation.shuffleTracking.enabled=true
+      - --conf
+      - spark.dynamicAllocation.minExecutors=0
+      - --conf
+      - spark.dynamicAllocation.maxExecutors=2
+      - --conf
+      - spark.dynamicAllocation.executorIdleTimeout=60s
+      - --conf
+      - spark.extraListeners=io.openlineage.spark.agent.OpenLineageSparkListener
+      - --conf
+      - spark.openlineage.namespace=data-lineage
+      - --conf
+      - spark.openlineage.transport.type=http
+      - --conf
+      - spark.openlineage.transport.url=http://host.docker.internal:9000
+      - spark-internal
+    depends_on:
+      - spark-master
+      - spark-worker
+    volumes:
+      - ./data:/opt/data
+    ports:
+      - "15002:15002"
+      - "4040:4040"
+    restart: unless-stopped

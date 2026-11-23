@@ -1,0 +1,5 @@
+# Same pins as data-deidentification/requirements-spark.txt for the packages the
+# POC needs (the de-identification packages Faker, mimesis, jsonschema are dropped).
+pandas==3.0.6
+pyarrow==25.0.1
+numpy==2.5.3

@@ -1,0 +1,255 @@
+# Mini replica of the ETL pipeline for the OpenLineage POC.
+#   airflow side: auto-mapping-etl (Airflow 3.0.0, LocalExecutor, Spark Connect client)
+#   spark side:   data-deidentification (Spark 3.5.4 master/worker + Spark Connect server)
+# The originals are two compose projects; here they share one file but keep their own
+# Dockerfiles, lock files and Spark config. Service names match the originals so DAG
+# code ports back unchanged. Host ports are shifted so the older stack in ../compose.yml
+# can stay up. Sizes follow data-deidentification/docker-compose.local.yml (8 GB laptop).
+name: lineage-replica
+
+x-airflow-common: &airflow-common
+  build:
+    context: ./airflow
+  image: lineage-replica/airflow
+  user: "50000:1000"
+  env_file: .env
+  extra_hosts:
+    - "host.docker.internal:host-gateway"   # Marquez runs on the host; needed on Linux
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__AUTH_MANAGER: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@db:5432/airflow
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?set AIRFLOW_FERNET_KEY in .env}
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?set AIRFLOW_JWT_SECRET in .env}
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEBSERVER_SECRET_KEY:?set AIRFLOW_WEBSERVER_SECRET_KEY in .env}
+    AIRFLOW__CORE__LAZY_LOAD_PLUGINS: "False"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow:8080/execution/
+    AIRFLOW__API__WORKERS: "1"
+    # Spark Connect connection used by @task.pyspark(conn_id="spark_connect"), same
+    # form as auto-mapping-etl/.env.example.
+    AIRFLOW_CONN_SPARK_CONNECT: spark://sc%3A%2F%2Fspark-connect:15002?schema=spark
+    # OpenLineage (POC)
+    AIRFLOW__OPENLINEAGE__TRANSPORT: '{"type": "http", "url": "http://host.docker.internal:9000", "endpoint": "api/v1/lineage"}'
+    AIRFLOW__OPENLINEAGE__NAMESPACE: data-lineage
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags
+    - airflow-logs:/opt/airflow/logs
+    - ./data:/mnt/storage
+  depends_on: &airflow-common-depends-on
+    db:
+      condition: service_healthy
+
+x-spark-common: &spark-common
+  build:
+    context: ./spark
+    dockerfile: Dockerfile.spark
+  image: lineage-replica/spark
+  user: "1001:1000"
+  restart: unless-stopped
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  environment: &spark-common-env
+    PYSPARK_PYTHON: /usr/local/bin/python3.12
+    PYSPARK_DRIVER_PYTHON: /usr/local/bin/python3.12
+
+services:
+  db:
+    image: postgres:17
+    restart: always
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow -d airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  airflow:
+    <<: *airflow-common
+    command: ["bash", "-c", "umask 0002; exec airflow api-server --port 8080"]
+    ports:
+      - "3002:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/version"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: always
+    depends_on: &airflow-depends-on-init
+      <<: *airflow-common-depends-on
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    pull_policy: never   # built by the airflow service
+    command: ["bash", "-c", "umask 0002; exec airflow scheduler"]
+    environment:
+      <<: *airflow-common-env
+      DUMB_INIT_SETSID: "0"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8974/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    stop_grace_period: 2m
+    restart: always
+    depends_on: *airflow-depends-on-init
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    pull_policy: never
+    command: ["bash", "-c", "umask 0002; exec airflow dag-processor"]
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type DagProcessorJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 30s
+      retries: 5
+      start_period: 60s
+    restart: always
+    depends_on: *airflow-depends-on-init
+
+  airflow-triggerer:
+    <<: *airflow-common
+    pull_policy: never
+    command: ["bash", "-c", "umask 0002; exec airflow triggerer"]
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type TriggererJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 30s
+      retries: 5
+      start_period: 60s
+    restart: always
+    depends_on: *airflow-depends-on-init
+
+  # Deviation from the original: it runs initialize-airflow.sh (FAB roles, shared dirs).
+  # The image entrypoint's migrate + admin user is enough for the POC.
+  airflow-init:
+    <<: *airflow-common
+    pull_policy: never
+    command: ["version"]
+    environment:
+      <<: *airflow-common-env
+      _AIRFLOW_DB_MIGRATE: "true"
+      _AIRFLOW_WWW_USER_CREATE: "true"
+      _AIRFLOW_WWW_USER_USERNAME: airflow
+      _AIRFLOW_WWW_USER_PASSWORD: airflow
+    user: "0:0"
+
+  spark-master:
+    <<: *spark-common
+    mem_limit: 512m
+    memswap_limit: 512m
+    environment:
+      <<: *spark-common-env
+      SPARK_MODE: master
+      SPARK_LOCAL_IP: spark-master
+      SPARK_MASTER_WEBUI_PORT: "8080"
+      SPARK_MASTER_PORT: "7077"
+      SPARK_MASTER_HOST: spark-master
+    entrypoint:
+      - "bash"
+      - "-c"
+      - "umask 0002 && /opt/spark/sbin/start-master.sh && tail -f /dev/null"
+    ports:
+      - "8181:8080"
+    volumes:
+      - ./data:/mnt/storage
+
+  spark-worker:
+    <<: *spark-common
+    depends_on:
+      - spark-master
+    environment:
+      <<: *spark-common-env
+      SPARK_MODE: worker
+      SPARK_MASTER_URL: spark://spark-master:7077
+      SPARK_WORKER_CORES: "2"
+      SPARK_WORKER_MEMORY: 2g
+      SPARK_WORKER_WEBUI_PORT: "8081"
+      SPARK_WORKER_OPTS: -XX:+UseG1GC
+    entrypoint:
+      - "bash"
+      - "-c"
+      - "umask 0002 && /opt/spark/sbin/start-worker.sh spark://spark-master:7077 && tail -f /dev/null"
+    ports:
+      - "8182:8081"
+    volumes:
+      - ./data:/mnt/storage
+      - spark_temp:/tmp/spark-temp
+    memswap_limit: 3g
+    deploy:
+      resources:
+        limits:
+          memory: 3g
+          cpus: '2'
+
+  spark-connect:
+    <<: *spark-common
+    restart: always
+    depends_on:
+      - spark-master
+    ports:
+      - "15012:15002"   # Spark Connect gRPC (15002 in the original; shifted)
+    environment:
+      <<: *spark-common-env
+      SPARK_HOME: /opt/spark
+      SPARK_MODE: driver
+      SPARK_MASTER: spark://spark-master:7077
+      SPARK_NO_DAEMONIZE: "1"
+      SPARK_LOCAL_DIRS: /tmp/spark-temp
+      JAVA_OPTS: -Djava.io.tmpdir=/tmp -Xms256m -Xmx512m -XX:+UseG1GC
+    # Same command as data-deidentification/docker-compose.local.yml.
+    command:
+      - /bin/bash
+      - -c
+      - |
+        umask 0002 && \
+        /opt/spark/bin/spark-submit \
+          --master spark://spark-master:7077 \
+          --packages org.apache.spark:spark-connect_2.12:3.5.4 \
+          --driver-memory 2g \
+          --executor-memory 1g \
+          --executor-cores 1 \
+          --conf spark.executor.memoryOverhead=256m \
+          --conf spark.driver.memoryOverhead=128m \
+          --conf spark.sql.shuffle.partitions=8 \
+          --conf spark.default.parallelism=8 \
+          --conf spark.sql.adaptive.enabled=true \
+          --conf spark.hadoop.fs.permissions.umask-mode=002 \
+          --conf spark.dynamicAllocation.enabled=true \
+          --conf spark.dynamicAllocation.shuffleTracking.enabled=true \
+          --conf spark.dynamicAllocation.minExecutors=0 \
+          --conf spark.dynamicAllocation.maxExecutors=2 \
+          --conf spark.dynamicAllocation.executorIdleTimeout=60s \
+          --class org.apache.spark.sql.connect.service.SparkConnectServer \
+          --name 'Spark Connect Server' \
+          --conf spark.driver.host=spark-connect \
+          --conf spark.driver.bindAddress=0.0.0.0 \
+          --conf spark.driver.port=15003 \
+          --conf spark.connect.grpc.binding.port=15002 \
+          spark-internal
+    volumes:
+      - ./data:/mnt/storage
+      - spark_temp:/tmp/spark-temp
+    memswap_limit: 2560m
+    deploy:
+      resources:
+        limits:
+          memory: 2560m
+          cpus: '1.5'
+
+volumes:
+  postgres-data:
+  airflow-logs:
+  spark_temp:

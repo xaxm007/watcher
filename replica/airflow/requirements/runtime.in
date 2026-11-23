@@ -1,0 +1,20 @@
+# Direct runtime dependencies, trimmed from auto-mapping-etl/requirements/runtime.in
+# to what the OpenLineage POC needs. Compile with requirements/compile.sh.
+
+apache-airflow==3.0.0
+apache-airflow-providers-apache-spark
+apache-airflow-providers-fab
+apache-airflow-providers-postgres
+apache-airflow-providers-standard
+
+# OpenLineage (POC): the only addition. No override: the version Airflow's own
+# constraints choose, which is what the real repo would get.
+apache-airflow-providers-openlineage
+
+# Spark Connect client (no JVM needed in Airflow); version: see overrides.txt
+pyspark[connect]
+pandas
+numpy
+
+psycopg2-binary
+SQLAlchemy

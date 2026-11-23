@@ -1,0 +1,5 @@
+# Deliberate departures from Airflow's constraints file. Every entry needs a reason.
+# An override replaces the whole requirement, extras included: keep [connect] here,
+# or the Spark Connect client deps (pyarrow, ...) are silently dropped.
+pyspark[connect]==3.5.4   # must match the Spark Connect server (cluster runs 3.5.4)
+pandas==2.2.3    # the app's declared version; Airflow pins 2.1.4 only for providers we do not install
