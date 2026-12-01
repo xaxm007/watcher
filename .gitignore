@@ -31,3 +31,6 @@ docs/
 
 # MacOS-generated files
 .DS_Store
+
+# Tool files
+tools
