@@ -23,11 +23,11 @@ data/
 spark/*
 !spark/Dockerfile
 
-# Test files
-test/
-
 # Documentation
 docs/
 
 # MacOS-generated files
 .DS_Store
+
+# Tool files
+tools/

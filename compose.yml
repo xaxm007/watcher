@@ -1,0 +1,124 @@
+services:
+  marquez-db:
+    image: postgres:14
+    container_name: marquez-db
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=password
+      - MARQUEZ_DB=marquez
+      - MARQUEZ_USER=marquez
+      - MARQUEZ_PASSWORD=marquez
+    ports:
+      - "${MARQUEZ_DB_PORT}:5432"
+    volumes:
+      - ./marquez/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh
+      - marquez-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  marquez-api:
+    image: "marquezproject/marquez:${MARQUEZ_TAG}"
+    container_name: marquez-api
+    environment:
+      - MARQUEZ_PORT=${MARQUEZ_API_PORT}
+      - MARQUEZ_ADMIN_PORT=${MARQUEZ_API_ADMIN_PORT}
+      - POSTGRES_HOST=marquez-db
+      - SEARCH_ENABLED=${SEARCH_ENABLED:-false}
+    ports:
+      - "${MARQUEZ_API_PORT}:${MARQUEZ_API_PORT}"
+      - "${MARQUEZ_API_ADMIN_PORT}:${MARQUEZ_API_ADMIN_PORT}"
+    depends_on:
+      marquez-db:
+        condition: service_healthy
+
+  marquez-web:
+    image: "marquezproject/marquez-web:${MARQUEZ_TAG}"
+    container_name: marquez-web
+    environment:
+      - MARQUEZ_HOST=marquez-api
+      - MARQUEZ_PORT=${MARQUEZ_API_PORT}
+      - WEB_PORT=${MARQUEZ_WEB_PORT}
+    ports:
+      - "${MARQUEZ_WEB_PORT}:${MARQUEZ_WEB_PORT}"
+    depends_on:
+      - marquez-api
+
+  warehouse:
+    image: postgres:16
+    container_name: warehouse
+    environment:
+      - POSTGRES_USER=warehouse
+      - POSTGRES_PASSWORD=warehouse
+      - POSTGRES_DB=warehouse
+    ports:
+      - "55432:5432"
+    volumes:
+      - ./warehouse/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - warehouse-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U warehouse -d warehouse"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  airflow-db:
+    image: postgres:16
+    container_name: airflow-db
+    environment:
+      - POSTGRES_USER=airflow
+      - POSTGRES_PASSWORD=airflow
+      - POSTGRES_DB=airflow
+    volumes:
+      - airflow-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  
+  airflow:
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+      args:
+        AIRFLOW_VERSION: ${AIRFLOW_VERSION}
+    container_name: airflow
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:airflow@airflow-db:5432/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+      AIRFLOW__OPENLINEAGE__NAMESPACE: lineage-poc
+      AIRFLOW__OPENLINEAGE__TRANSPORT: >-
+        {
+          "type": "composite", 
+          "transports": [
+            {"type": "http", "url": "http://marquez-api:9000", "endpoint": "api/v1/lineage"},
+            {"type": "file", "log_file_path": "/opt/events/airflow-events.jsonl", "append":true}
+          ]
+        }
+      AIRFLOW__OPENLINEAGE__SPARK_INJECT_PARENT_JOB_INFO: "true"
+      PYTHONPATH: /opt/airflow/plugins:/opt/spark-app
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/plugins:/opt/airflow/plugins
+      - ./spark:/opt/spark-app
+      - ./events:/opt/events
+    depends_on:
+      marquez-api:
+        condition: service_started
+      warehouse:
+        condition: service_healthy
+      airflow-db:
+        condition: service_healthy
+    command: standalone
+
+
+volumes:
+  marquez-db-data:
+  warehouse-data:
+  airflow-db-data:
