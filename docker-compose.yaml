@@ -102,6 +102,8 @@ services:
       AIRFLOW__OPENLINEAGE__SPARK_INJECT_PARENT_JOB_INFO: "true"
       AIRFLOW__OPENLINEAGE__CUSTOM_RUN_FACETS: lineage.custom_facets.poc_facet
       PYTHONPATH: /opt/airflow/plugins:/opt/spark-app
+      SPARK_HOME: /home/airflow/.local/lib/python3.13/site-packages/pyspark
+      PATH: /home/airflow/.local/lib/python3.13/site-packages/pyspark/bin:/home/airflow/.local/bin:/usr/local/bin:/usr/bin:/bin
     ports:
       - "8080:8080"
     volumes:
