@@ -85,7 +85,7 @@ services:
       dockerfile: airflow/Dockerfile
       args:
         AIRFLOW_VERSION: ${AIRFLOW_VERSION}
-    container_name: airflow
+    container_name: airflow-lineage
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:airflow@airflow-db:5432/airflow
