@@ -23,9 +23,6 @@ data/
 spark/*
 !spark/Dockerfile
 
-# Test files
-test/
-
 # Documentation
 docs/
 
@@ -33,4 +30,4 @@ docs/
 .DS_Store
 
 # Tool files
-tools
+tools/
