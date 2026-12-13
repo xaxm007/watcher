@@ -100,6 +100,7 @@ services:
           ]
         }
       AIRFLOW__OPENLINEAGE__SPARK_INJECT_PARENT_JOB_INFO: "true"
+      AIRFLOW__OPENLINEAGE__CUSTOM_RUN_FACETS: lineage.custom_facets.poc_facet
       PYTHONPATH: /opt/airflow/plugins:/opt/spark-app
     ports:
       - "8080:8080"
