@@ -15,16 +15,11 @@ wheels/
 # Airflow-generated files
 airflow/*
 !airflow/Dockerfile
+!airflow/dags
+!airflow/plugins
 
 # Data files
 data/
-
-# Spark-generated files
-spark/*
-!spark/Dockerfile
-
-# Test files
-test/
 
 # Documentation
 docs/
