@@ -1,0 +1,18 @@
+version: v1
+source_system: crm
+columns:
+  id:
+    rule: passthrough
+    expression: "id"
+    inputs: [id]
+    masking: false
+  full_name:
+    rule: concat_name
+    expression: "concat_ws(' ', first_name, last_name)"
+    inputs: [first_name, last_name]
+    masking: false
+  email_hash:
+    rule: hash_pii
+    expression: "sha2(email, 256)"
+    inputs: [email]
+    masking: true
