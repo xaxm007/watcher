@@ -31,3 +31,5 @@ docs/
 # MacOS-generated files
 .DS_Store
 
+# Event log files
+events/
