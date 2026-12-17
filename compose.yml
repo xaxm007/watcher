@@ -90,6 +90,7 @@ services:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:airflow@airflow-db:5432/airflow
       AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+      AIRFLOW_CONN_SPARK_LOCAL: '{"conn_type": "spark", "host": "local[*]"}'
       AIRFLOW__OPENLINEAGE__NAMESPACE: lineage-poc
       AIRFLOW__OPENLINEAGE__TRANSPORT: >-
         {
