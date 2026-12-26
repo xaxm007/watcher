@@ -3,6 +3,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
+from airflow.providers.apache.spark.operators.spark_submit import SparkSubmitOperator
 from airflow.sdk import DAG, task
 from openlineage.client.event_v2 import Dataset
 
@@ -29,4 +30,11 @@ with DAG(
         Path(STAGED).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(RAW, STAGED)
 
-    ingest()
+    map_customers = SparkSubmitOperator(
+        task_id="map_customers",
+        conn_id="spark_local",
+        application="/opt/spark-app/jobs/map_customers.py",
+    )
+
+    ingest() >> map_customers
+
