@@ -64,6 +64,7 @@ services:
       - ./airflow/dags:/opt/airflow/dags
       - ./data:/opt/data
       - ./events:/opt/events
+      - ./spark:/opt/spark-app
     depends_on:
       - marquez-api
 
