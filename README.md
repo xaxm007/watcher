@@ -5,6 +5,7 @@ Shows where data comes from and how it changes, using Airflow, Spark, OpenLineag
 ```
 raw customers.csv → Airflow "ingest" task → staged customers.csv → Spark job → customers_mapped → Airflow "export" task → exported customers.csv
 ```
+![Lineage graph in Marquez: raw file, ingest job, staged file, Spark job, output](images/graph.png)
 
 ## Run it
 
@@ -38,12 +39,7 @@ When the run shows `success`:
 - [Column lineage](http://localhost:3000/datasets/column-level/file/%2Fopt%2Fdata%2Foutput%2Fcustomers_mapped)
 - [Airflow](http://localhost:8080)
 
-## Stop it
-
-```bash
-docker compose down       # stop, keep the lineage history
-docker compose down -v    # stop and delete the lineage history
-```
+![Column lineage in Marquez](images/column-lineage.png)
 
 ## Custom metadata
 
