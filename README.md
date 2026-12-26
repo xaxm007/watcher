@@ -3,7 +3,7 @@
 Shows where data comes from and how it changes, using Airflow, Spark, OpenLineage and Marquez.
 
 ```
-raw customers.csv → Airflow "ingest" task → staged customers.csv → Spark job → customers_mapped
+raw customers.csv → Airflow "ingest" task → staged customers.csv → Spark job → customers_mapped → Airflow "export" task → exported customers.csv
 ```
 
 ## Run it
