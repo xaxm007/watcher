@@ -22,7 +22,8 @@ airflow/*
 events/*.jsonl
 
 # Data files
-data/
+data/*
+!data/input/
 
 # Documentation
 docs/

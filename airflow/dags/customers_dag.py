@@ -9,6 +9,8 @@ from openlineage.client.event_v2 import Dataset
 
 RAW = "/opt/data/input/customers.csv"
 STAGED = "/opt/data/staged/customers.csv"
+MAPPED = "/opt/data/output/customers_mapped"
+EXPORTED = "/opt/data/export/customers.csv"
 EXPECTED_COLUMNS = ["id", "first_name", "last_name", "email"]
 
 with DAG(
@@ -36,5 +38,17 @@ with DAG(
         application="/opt/spark-app/jobs/map_customers.py",
     )
 
-    ingest() >> map_customers
+    @task(
+        inlets=[Dataset(namespace="file", name=MAPPED)],
+        outlets=[Dataset(namespace="file", name=EXPORTED)],
+    )
+    def export():
+        import pandas as pd
+
+        customers = pd.read_parquet(MAPPED)
+        Path(EXPORTED).parent.mkdir(parents=True, exist_ok=True)
+        customers.to_csv(EXPORTED, index=False)
+
+    ingest() >> map_customers >> export()
+
 
