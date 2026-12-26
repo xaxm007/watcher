@@ -1,0 +1,5 @@
+apache-airflow-providers-openlineage
+apache-airflow-providers-apache-spark[pyspark]
+apache-airflow-providers-standard
+psycopg2-binary
+pyyaml

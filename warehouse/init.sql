@@ -16,3 +16,21 @@ INSERT INTO customers (id, first_name, last_name, email) VALUES
   (8,'Hira','Magar','hira.magar@example.com'),
   (9,'Ishan','Pradhan','ishan.pradhan@example.com'),
   (10,'Jyoti','Basnet','jyoti.basnet@example.com');
+
+
+CREATE TABLE addresses (
+    id          SERIAL PRIMARY KEY,
+    customer_id INT  NOT NULL,
+    city        TEXT,
+    country     TEXT,
+    is_primary  BOOLEAN DEFAULT false
+);
+
+INSERT INTO addresses (customer_id, city, country, is_primary) VALUES
+ (1, 'Kathmandu', 'NP', true),
+ (1, 'Pokhara',   'NP', false),
+ (2, 'Berlin',    'DE', true),
+ (3, 'Lisbon',    'PT', true),
+ (4, 'Austin',    'US', true),
+ (4, 'Denver',    'US', false),
+ (5, 'Toronto',   'CA', true);
