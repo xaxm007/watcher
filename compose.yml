@@ -54,13 +54,13 @@ services:
       AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
       AIRFLOW_CONN_SPARK_LOCAL: '{"conn_type": "spark", "host": "local[*]"}'
       AIRFLOW__OPENLINEAGE__SPARK_INJECT_PARENT_JOB_INFO: "true"
+      SPARK_CONF_DIR: /opt/spark-app/conf
       AIRFLOW__OPENLINEAGE__NAMESPACE: data-lineage
       AIRFLOW__OPENLINEAGE__TRANSPORT: >-
         {"type": "composite", "transports": [
           {"type": "http", "url": "http://marquez-api:9000", "endpoint": "api/v1/lineage"},
           {"type": "file", "log_file_path": "/opt/events/airflow-events.jsonl", "append": true}
         ]}
-      
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
