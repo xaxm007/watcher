@@ -18,6 +18,9 @@ airflow/*
 !airflow/dags
 !airflow/plugins
 
+# OpenLineage event log files
+events/*.jsonl
+
 # Data files
 data/
 
