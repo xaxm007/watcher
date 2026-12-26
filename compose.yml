@@ -41,5 +41,32 @@ services:
     depends_on:
       - marquez-api
 
+  airflow:
+    build: 
+      context: ./airflow
+      dockerfile: Dockerfile
+    image: data-lineage/airflow:1.0.0
+    container_name: airflow
+    command: standalone
+    user: "${AIRFLOW_UID:-50000}:0"
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+      AIRFLOW__OPENLINEAGE__NAMESPACE: data-lineage
+      AIRFLOW__OPENLINEAGE__TRANSPORT: >-
+        {"type": "composite", "transports": [
+          {"type": "http", "url": "http://marquez-api:9000", "endpoint": "api/v1/lineage"},
+          {"type": "file", "log_file_path": "/opt/events/airflow-events.jsonl", "append": true}
+        ]}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./data:/opt/data
+      - ./events:/opt/events
+    depends_on:
+      - marquez-api
+
+
 volumes:
   marquez-db-data:
