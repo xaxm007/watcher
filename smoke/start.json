@@ -1,0 +1,10 @@
+{
+  "eventType": "START",
+  "eventTime": "2026-01-01T10:00:00.000Z",
+  "producer": "https://example.com/data-lineage",
+  "schemaURL": "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/RunEvent",
+  "run": { "runId": "3f8a1c20-0000-4000-8000-000000000001" },
+  "job": { "namespace": "smoke-test", "name": "my_first_job" },
+  "inputs": [{ "namespace": "smoke-test", "name": "input_table" }],
+  "outputs": [{ "namespace": "smoke-test", "name": "output_table" }]
+}

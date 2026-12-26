@@ -1,0 +1,45 @@
+name: data-lineage
+
+services:
+  marquez-db:
+    image: postgres:14
+    container_name: marquez-db
+    environment:
+      POSTGRES_USER: marquez
+      POSTGRES_PASSWORD: marquez
+      POSTGRES_DB: marquez
+    volumes:
+      - marquez-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marquez"]
+      interval: 5s
+      retries: 20
+
+  marquez-api:
+    image: marquezproject/marquez:0.51.1
+    container_name: marquez-api
+    environment:
+      MARQUEZ_PORT: 9000
+      MARQUEZ_ADMIN_PORT: 9001
+      POSTGRES_HOST: marquez-db
+      SEARCH_ENABLED: "false"
+    ports:
+      - "127.0.0.1:9000:9000"
+    depends_on:
+      marquez-db:
+        condition: service_healthy
+
+  marquez-web:
+    image: marquezproject/marquez-web:0.51.1
+    container_name: marquez-web
+    environment:
+      MARQUEZ_HOST: marquez-api
+      MARQUEZ_PORT: 9000
+      WEB_PORT: 3000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - marquez-api
+
+volumes:
+  marquez-db-data:
