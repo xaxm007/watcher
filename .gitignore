@@ -27,8 +27,6 @@ data/*
 
 # Documentation
 docs/
-GUIDE*.md
-guide-images/
 
 # MacOS-generated files
 .DS_Store
