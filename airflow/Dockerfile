@@ -1,16 +1,14 @@
-ARG AIRFLOW_VERSION=3.3.1
-FROM apache/airflow:${AIRFLOW_VERSION}
+FROM apache/airflow:3.3.1-python3.13
 
 USER root
 RUN apt-get update \
-&& apt-get install -y --no-install-recommends openjdk-17-jdk-headless procps postgresql-client \
-&& rm -rf /var/lib/apt/lists/* \
-&& ln -sfn "$(dirname "$(dirname "$(readlink -f "$(which javac)")")")" /usr/lib/jvm/current
-ENV JAVA_HOME=/usr/lib/jvm/current
-ENV PATH="${JAVA_HOME}/bin:${PATH}"
+    && apt-get install -y --no-install-recommends openjdk-17-jre-headless procps \
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -s "$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")" /opt/java
+ENV JAVA_HOME=/opt/java
 
-COPY airflow/jars/ /opt/jars/
+ADD --chmod=755 https://repo1.maven.org/maven2/io/openlineage/openlineage-spark_2.13/1.55.0/openlineage-spark_2.13-1.55.0.jar /opt/jars/openlineage-spark.jar
 
 USER airflow
-COPY airflow/requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir -r /tmp/requirements.txt
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir "apache-airflow==3.3.1" -r /tmp/requirements.txt
