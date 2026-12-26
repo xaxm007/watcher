@@ -18,6 +18,12 @@ with DAG(
     start_date=datetime(2026, 1, 1),
     schedule=None,
     catchup=False,
+    params={
+        "tenant": "alpha",
+        "project_id": "24",
+        "uploaded_by": "demo.user",
+        "source_system": "crm",
+    },
 ) as dag:
 
     @task(
