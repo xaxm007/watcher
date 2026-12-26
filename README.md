@@ -45,6 +45,15 @@ docker compose down       # stop, keep the lineage history
 docker compose down -v    # stop and delete the lineage history
 ```
 
+## Custom metadata
+
+| Metadata | Where it is | Code |
+|---|---|---|
+| Stage, tenant, project | `pipelineContext` facet on every Airflow task run | `airflow/plugins/lineage_facets.py` |
+| Uploader, source system, size, fingerprint | `fileSource` facet on the raw file | `airflow/dags/customers_dag.py` |
+| Row counts | standard `outputStatistics` facet | `airflow/dags/customers_dag.py` |
+| Stage, tenant, rule version | tags on the Spark run | `airflow/dags/customers_dag.py` |
+
 ## Limits
 
 - For local use only: there is no login and the passwords are simple.

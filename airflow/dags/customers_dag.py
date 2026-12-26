@@ -68,6 +68,9 @@ with DAG(
         task_id="map_customers",
         conn_id="spark_local",
         application="/opt/spark-app/jobs/map_customers.py",
+        conf={
+            "spark.openlineage.run.tags": "stage:transformation;tenant:{{ params.tenant }};ruleset:v1",
+        },
     )
 
     @task(
