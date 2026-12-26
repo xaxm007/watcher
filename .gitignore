@@ -18,18 +18,17 @@ airflow/*
 !airflow/dags
 !airflow/plugins
 
-# Data files
-data/
+# OpenLineage event log files
+events/*.jsonl
 
-# Spark-generated files
-spark/*
-!spark/Dockerfile
+# Data files
+data/*
+!data/input/
 
 # Documentation
 docs/
+GUIDE*.md
+guide-images/
 
 # MacOS-generated files
 .DS_Store
-
-# Tool files
-tools/
